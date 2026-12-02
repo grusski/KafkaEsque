@@ -12,6 +12,7 @@ import at.esque.kafka.controls.FilterableListView;
 import at.esque.kafka.controls.InstantPicker;
 import at.esque.kafka.controls.JsonTreeView;
 import at.esque.kafka.controls.KafkaEsqueCodeArea;
+import at.esque.kafka.controls.CellRangeSelectionHandler;
 import at.esque.kafka.controls.MessagesTabContent;
 import at.esque.kafka.controls.PinTab;
 import at.esque.kafka.dialogs.ClusterConfigDialog;
@@ -78,12 +79,7 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.stage.DirectoryChooser;
@@ -137,7 +133,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -174,8 +169,6 @@ public class Controller {
     private HostServices hostServices;
 
     //FXML
-    @FXML
-    private Tooltip helpIconToolTip;
     @FXML
     private KafkaEsqueCodeArea keyTextArea;
     @FXML
@@ -335,8 +328,18 @@ public class Controller {
             }
         });
 
-        headerTableView.setOnKeyPressed(generateHeaderTableEventHandler());
-        metdataTableView.setOnKeyPressed(generateMetadataTableEventHandler());
+        headerTableView.getSelectionModel().setCellSelectionEnabled(true);
+        headerTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        CellRangeSelectionHandler<Header> headerCellRangeSelectionHandler = new CellRangeSelectionHandler<>(headerTableView);
+        headerKeyColumn.setCellFactory(param -> headerCellRangeSelectionHandler.createDefaultSelectableCell());
+        headerValueColumn.setCellFactory(param -> headerCellRangeSelectionHandler.createDefaultSelectableCell());
+        headerTableView.setOnKeyPressed(SystemUtils.generateTableCopySelectedCellsCopyEventHandler(headerTableView));
+        metdataTableView.getSelectionModel().setCellSelectionEnabled(true);
+        metdataTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        CellRangeSelectionHandler<MessageMetaData> metadataCellRangeSelectionHandler = new CellRangeSelectionHandler<>(metdataTableView);
+        metadataNameColumn.setCellFactory(param -> metadataCellRangeSelectionHandler.createDefaultSelectableCell());
+        metadataValueColumn.setCellFactory(param -> metadataCellRangeSelectionHandler.createDefaultSelectableCell());
+        metdataTableView.setOnKeyPressed(SystemUtils.generateTableCopySelectedCellsCopyEventHandler(metdataTableView));
 
         configHandler.configureKafkaEsqueCodeArea(keyTextArea);
         configHandler.configureKafkaEsqueCodeArea(valueTextArea);
@@ -355,7 +358,6 @@ public class Controller {
         ClusterConfig dummycluster = new ClusterConfig();
         dummycluster.setIdentifier("Empty");
         messageTabPane.getTabs().add(createTab(dummycluster, "Tab"));
-        helpIconToolTip.setText(buildToolTip());
 
         messageTabPane.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
             String text = Optional.ofNullable(newValue)
@@ -1736,33 +1738,8 @@ public class Controller {
         }
     }
 
-    private EventHandler<? super KeyEvent> generateHeaderTableEventHandler() {
-        Map<KeyCodeCombination, Function<Header, String>> copyCombinations = Map.of(
-                new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN), header -> new String(header.value(), StandardCharsets.UTF_8),
-                new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN), Header::key
-        );
-
-        return SystemUtils.generateTableCopySelectedItemCopyEventHandler(headerTableView, copyCombinations);
-    }
-
-    private EventHandler<? super KeyEvent> generateMetadataTableEventHandler() {
-        Map<KeyCodeCombination, Function<MessageMetaData, String>> copyCombinations = Map.of(
-                new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN), metadata -> metadata.valueAsString().getValue(),
-                new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN), metadata -> metadata.nameProperty().getName()
-        );
-
-        return SystemUtils.generateTableCopySelectedItemCopyEventHandler(metdataTableView, copyCombinations);
-    }
-
-
     public void setHostServices(HostServices hostServices) {
         this.hostServices = hostServices;
-    }
-
-    private String buildToolTip() {
-        return String.format("The following KeyCombinations let you copy data from the selected element in the metadata and header table%n" +
-                new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy Key/Name%n" +
-                new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy Value%n");
     }
 
     @FXML
