@@ -6,10 +6,14 @@ import at.esque.kafka.alerts.ErrorAlert;
 import at.esque.kafka.topics.KafkaMessage;
 import com.opencsv.bean.StatefulBeanToCsv;
 import com.opencsv.bean.StatefulBeanToCsvBuilder;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.ListChangeListener;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.control.TablePosition;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
@@ -35,6 +39,7 @@ public class MessagesTabContent extends VBox {
     private KafkaMessageTableView messageTableView;
     @FXML
     private Tooltip helpIconToolTip;
+    private final StringProperty messageStatistics = new SimpleStringProperty("");
 
     public MessagesTabContent() {
         FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(
@@ -57,9 +62,16 @@ public class MessagesTabContent extends VBox {
                             || (km.getKey() != null && StringUtils.containsIgnoreCase(km.getKey(), newValue)
                             || (km.getValue() != null && StringUtils.containsIgnoreCase(km.getValue(), newValue)))
                     ));
+            updateMessageStatistics();
         });
+        messageTableView.getBaseList().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
+        messageTableView.getFilteredMessages().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
+        messageTableView.getSelectionModel().getSelectedCells().addListener((ListChangeListener<TablePosition>) change -> updateMessageStatistics());
+        messageTableView.getSelectionModel().setCellSelectionEnabled(true);
         messageTableView.setOnKeyPressed(generateMessageTableCopyEventHandler());
         helpIconToolTip.setText(buildToolTip());
+        helpIconToolTip.setShowDelay(Duration.seconds(1));
+        updateMessageStatistics();
     }
 
     @FXML
@@ -111,6 +123,10 @@ public class MessagesTabContent extends VBox {
         return messageTableView;
     }
 
+    public StringProperty messageStatisticsProperty() {
+        return messageStatistics;
+    }
+
     private String buildToolTip() {
         return String.format("The following KeyCombinations let you copy data from the selected element in the messages table%n" +
                 new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy value%n" +
@@ -118,5 +134,23 @@ public class MessagesTabContent extends VBox {
                 new KeyCodeCombination(KeyCode.O, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy offset%n" +
                 new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy partition%n" +
                 new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy timestamp");
+    }
+
+    private void updateMessageStatistics() {
+        int consumedMessages = messageTableView.getBaseList().size();
+        int selectedRows = (int) messageTableView.getSelectionModel().getSelectedCells().stream()
+                .map(TablePosition::getRow)
+                .filter(row -> row >= 0)
+                .distinct()
+                .count();
+        String filterStatistics = "-";
+        if (StringUtils.trimToNull(messageSearchTextField.getText()) != null && !messageTableView.getFilteredMessages().isEmpty()) {
+            filterStatistics = String.valueOf(messageTableView.getFilteredMessages().size());
+        }
+        String selectedStatistics = selectedRows > 0 ? String.valueOf(selectedRows) : "-";
+        messageStatistics.set(String.format("Messages consumed: %d | filtered: %s | selected: %s",
+                consumedMessages,
+                filterStatistics,
+                selectedStatistics));
     }
 }

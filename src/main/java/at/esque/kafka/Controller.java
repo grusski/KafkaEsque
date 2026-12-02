@@ -237,6 +237,8 @@ public class Controller {
     @FXML
     private Label taskProgressLabel;
     @FXML
+    private Label messageStatisticsLabel;
+    @FXML
     private Button interruptMessagePollingButton;
     @FXML
     private Button editClusterButton;
@@ -362,7 +364,9 @@ public class Controller {
                     .map(Tab::getText)
                     .orElse(null);
             showTextInStageTitle(text);
+            bindMessageStatisticsToSelectedTab(newValue);
         });
+        bindMessageStatisticsToSelectedTab(messageTabPane.getSelectionModel().getSelectedItem());
     }
 
     public void checkForUpdatesAsync() {
@@ -386,6 +390,15 @@ public class Controller {
             controlledStage.setTitle("Kafkaesque");
         } else {
             controlledStage.setTitle("Kafkaesque - " + text);
+        }
+    }
+
+    private void bindMessageStatisticsToSelectedTab(Tab selectedTab) {
+        messageStatisticsLabel.textProperty().unbind();
+        if (selectedTab != null && selectedTab.getContent() instanceof MessagesTabContent messagesTabContent) {
+            messageStatisticsLabel.textProperty().bind(messagesTabContent.messageStatisticsProperty());
+        } else {
+            messageStatisticsLabel.setText("");
         }
     }
 
@@ -956,7 +969,6 @@ public class Controller {
                 messagesConsumedPerPartition.computeIfAbsent(record.partition(), key -> new AtomicLong(0)).incrementAndGet();
             }
         });
-        Platform.runLater(() -> backGroundTaskHolder.setProgressMessage(String.format("Consumed %s messages", messagesConsumedPerPartition.values().stream().mapToLong(AtomicLong::get).sum())));
     }
 
     private void getNewestMessages(TopicMessageTypeConfig topic, Map<String, String> consumerConfig) {
@@ -1036,7 +1048,6 @@ public class Controller {
         UUID consumerId = tempconsumerId;
         runInDaemonThread(() -> {
             try {
-                AtomicLong messagesConsumed = new AtomicLong(0);
                 Platform.runLater(() -> backGroundTaskHolder.setIsInProgress(true));
                 subscribeOrAssignToSelectedPartition(topic, consumerId);
                 consumerHandler.seekToOffset(consumerId, -2);
@@ -1046,10 +1057,8 @@ public class Controller {
                     while (!backGroundTaskHolder.getStopBackGroundTask()) {
                         ConsumerRecords<KT, VT> records = topicConsumer.poll(Duration.ofSeconds(1));
                         records.forEach(cr -> {
-                            messagesConsumed.incrementAndGet();
                             convertAndAdd(cr, baseList);
                         });
-                        Platform.runLater(() -> backGroundTaskHolder.setProgressMessage(String.format("Consumed %s messages", messagesConsumed)));
                     }
                 });
             } finally {
