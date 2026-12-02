@@ -68,7 +68,6 @@ public class MessagesTabContent extends VBox {
         messageTableView.getBaseList().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
         messageTableView.getFilteredMessages().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
         messageTableView.getSelectionModel().getSelectedCells().addListener((ListChangeListener<TablePosition>) change -> updateMessageStatistics());
-        messageTableView.getSelectionModel().setCellSelectionEnabled(true);
         messageTableView.setOnKeyPressed(generateMessageTableCopyEventHandler());
         helpIconToolTip.setText(buildToolTip());
         helpIconToolTip.setShowDelay(Duration.seconds(1));
