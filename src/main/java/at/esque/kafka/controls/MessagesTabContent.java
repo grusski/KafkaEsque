@@ -32,11 +32,8 @@ import java.io.IOException;
 import java.io.Writer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
-
 public class MessagesTabContent extends VBox {
 
     private static final Pattern SIMPLE_OR_SPLIT_PATTERN = Pattern.compile("(?i)\\s+OR\\s+|\\|");
@@ -74,6 +71,7 @@ public class MessagesTabContent extends VBox {
         messageTableView.getBaseList().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
         messageTableView.getFilteredMessages().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
         messageTableView.getSelectionModel().getSelectedCells().addListener((ListChangeListener<TablePosition>) change -> updateMessageStatistics());
+        messageTableView.getSelectionModel().setCellSelectionEnabled(true);
         messageTableView.setOnKeyPressed(generateMessageTableCopyEventHandler());
         helpIconToolTip.setText(buildToolTip());
         updateFilterModeControl();
@@ -116,15 +114,7 @@ public class MessagesTabContent extends VBox {
     }
 
     private EventHandler<? super KeyEvent> generateMessageTableCopyEventHandler() {
-        Map<KeyCodeCombination, Function<KafkaMessage, String>> copyCombinations = Map.of(
-                new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN), KafkaMessage::getValue,
-                new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN), KafkaMessage::getKey,
-                new KeyCodeCombination(KeyCode.O, KeyCombination.SHORTCUT_DOWN), message -> Long.toString(message.getOffset()),
-                new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN), message -> Integer.toString(message.getPartition()),
-                new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN), KafkaMessage::getTimestamp
-        );
-
-        return SystemUtils.generateTableCopySelectedItemCopyEventHandler(messageTableView, copyCombinations);
+        return SystemUtils.generateTableCopySelectedCellsCopyEventHandler(messageTableView);
     }
 
     public KafkaMessageTableView getMessageTableView() {
@@ -136,12 +126,10 @@ public class MessagesTabContent extends VBox {
     }
 
     private String buildToolTip() {
-        return String.format("The following KeyCombinations let you copy data from the selected element in the messages table%n" +
-                new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy value%n" +
-                new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy key%n" +
-                new KeyCodeCombination(KeyCode.O, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy offset%n" +
-                new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy partition%n" +
-                new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy timestamp");
+        return String.format("Select one or more table cells (Shift/Ctrl-click or range selection) and press %s to copy. " +
+                        "Cells are copied row-wise with tab separation and line breaks between rows.%n%n" +
+                        "Double-click a cell to make a line selection.",
+                new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN).getDisplayText());
     }
 
     private void updateFilterModeControl() {

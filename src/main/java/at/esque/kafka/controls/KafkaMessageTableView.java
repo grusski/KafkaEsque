@@ -17,6 +17,7 @@ public class KafkaMessageTableView extends TableView<KafkaMessage> {
     private ObservableList<KafkaMessage> baseList;
     private FilteredList<KafkaMessage> filteredMessages;
     private SortedList<KafkaMessage> sortedMessages;
+    private CellRangeSelectionHandler<KafkaMessage> cellRangeSelectionHandler;
 
     public KafkaMessageTableView() {
         this(FXCollections.observableArrayList());
@@ -28,6 +29,7 @@ public class KafkaMessageTableView extends TableView<KafkaMessage> {
         filteredMessages = new FilteredList<>(baseList, km -> true);
         sortedMessages = new SortedList<>(filteredMessages);
         sortedMessages.comparatorProperty().bind(this.comparatorProperty());
+        cellRangeSelectionHandler = new CellRangeSelectionHandler<>(this);
         buildTableColumns();
         this.setItems(sortedMessages);
         this.setMinHeight(0);
@@ -38,14 +40,17 @@ public class KafkaMessageTableView extends TableView<KafkaMessage> {
         TableColumn<KafkaMessage, Long> messageOffsetColumn = new TableColumn<>("Offset");
         messageOffsetColumn.setCellValueFactory(new PropertyValueFactory<>("offset"));
         messageOffsetColumn.setPrefWidth(50);
+        messageOffsetColumn.setCellFactory(param -> createDefaultSelectableCell());
 
         TableColumn<KafkaMessage, Integer> messagePartitionColumn = new TableColumn<>("Partition");
         messagePartitionColumn.setCellValueFactory(new PropertyValueFactory<>("partition"));
         messagePartitionColumn.setPrefWidth(60);
+        messagePartitionColumn.setCellFactory(param -> createDefaultSelectableCell());
 
         TableColumn<KafkaMessage, String> messageTimestampColumn = new TableColumn<>("Timestamp");
         messageTimestampColumn.setCellValueFactory(new PropertyValueFactory<>("timestamp"));
         messageTimestampColumn.setPrefWidth(150);
+        messageTimestampColumn.setCellFactory(param -> createDefaultSelectableCell());
 
         TableColumn<KafkaMessage, String> messageKeyColumn = new TableColumn<>("Key");
         messageKeyColumn.setPrefWidth(200);
@@ -74,7 +79,7 @@ public class KafkaMessageTableView extends TableView<KafkaMessage> {
 
     @NotNull
     private TableCell<KafkaMessage, String> getNullMarkingTableCell(String nullDisplayString, Color nullDisplayColor) {
-        return new TableCell<KafkaMessage, String>() {
+        TableCell<KafkaMessage, String> tableCell = new TableCell<KafkaMessage, String>() {
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 if (item == null && !empty) {
@@ -86,6 +91,22 @@ public class KafkaMessageTableView extends TableView<KafkaMessage> {
                 }
             }
         };
+        cellRangeSelectionHandler.installCellRangeSelectionHandlers(tableCell);
+        return tableCell;
+    }
+
+    @NotNull
+    private <T> TableCell<KafkaMessage, T> createDefaultSelectableCell() {
+        TableCell<KafkaMessage, T> tableCell = new TableCell<KafkaMessage, T>() {
+            @Override
+            protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.toString());
+                setTextFill(Color.BLACK);
+            }
+        };
+        cellRangeSelectionHandler.installCellRangeSelectionHandlers(tableCell);
+        return tableCell;
     }
 
     public ObservableList<KafkaMessage> getBaseList() {
