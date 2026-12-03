@@ -363,6 +363,7 @@ public class Controller {
                     .orElse(null);
             showTextInStageTitle(text);
         });
+        valueTab.getTabPane().getSelectionModel().select(valueTab);
     }
 
     public void checkForUpdatesAsync() {
