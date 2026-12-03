@@ -6,10 +6,14 @@ import at.esque.kafka.alerts.ErrorAlert;
 import at.esque.kafka.topics.KafkaMessage;
 import com.opencsv.bean.StatefulBeanToCsv;
 import com.opencsv.bean.StatefulBeanToCsvBuilder;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.ListChangeListener;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.control.TablePosition;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
@@ -19,6 +23,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.util.Duration;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
@@ -44,6 +49,7 @@ public class MessagesTabContent extends VBox {
     private Tooltip helpIconToolTip;
     @FXML
     private ToggleButton filterModeToggleButton;
+    private final StringProperty messageStatistics = new SimpleStringProperty("");
 
     public MessagesTabContent() {
         FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(
@@ -65,10 +71,15 @@ public class MessagesTabContent extends VBox {
             updateFilterModeControl();
             applyMessageFilter(messageSearchTextField.getText());
         });
+        messageTableView.getBaseList().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
+        messageTableView.getFilteredMessages().addListener((ListChangeListener<KafkaMessage>) change -> updateMessageStatistics());
+        messageTableView.getSelectionModel().getSelectedCells().addListener((ListChangeListener<TablePosition>) change -> updateMessageStatistics());
         messageTableView.setOnKeyPressed(generateMessageTableCopyEventHandler());
         helpIconToolTip.setText(buildToolTip());
         updateFilterModeControl();
         applyMessageFilter(messageSearchTextField.getText());
+        helpIconToolTip.setShowDelay(Duration.seconds(1));
+        updateMessageStatistics();
     }
 
     @FXML
@@ -118,6 +129,10 @@ public class MessagesTabContent extends VBox {
 
     public KafkaMessageTableView getMessageTableView() {
         return messageTableView;
+    }
+
+    public StringProperty messageStatisticsProperty() {
+        return messageStatistics;
     }
 
     private String buildToolTip() {
@@ -238,5 +253,23 @@ public class MessagesTabContent extends VBox {
             this.value = value;
             this.negated = negated;
         }
+    }
+
+    private void updateMessageStatistics() {
+        int consumedMessages = messageTableView.getBaseList().size();
+        int selectedRows = (int) messageTableView.getSelectionModel().getSelectedCells().stream()
+                .map(TablePosition::getRow)
+                .filter(row -> row >= 0)
+                .distinct()
+                .count();
+        String filterStatistics = "-";
+        if (StringUtils.trimToNull(messageSearchTextField.getText()) != null && !messageTableView.getFilteredMessages().isEmpty()) {
+            filterStatistics = String.valueOf(messageTableView.getFilteredMessages().size());
+        }
+        String selectedStatistics = selectedRows > 0 ? String.valueOf(selectedRows) : "-";
+        messageStatistics.set(String.format("Messages consumed: %d | filtered: %s | selected: %s",
+                consumedMessages,
+                filterStatistics,
+                selectedStatistics));
     }
 }

@@ -337,6 +337,7 @@
                         <Label fx:id="backgroundTaskDescription" text="backgroundTask" visible="false"/>
                         <Pane HBox.hgrow="ALWAYS"/>
                         <Label fx:id="taskProgressLabel" text="taskProgressLabel"/>
+                        <Label fx:id="messageStatisticsLabel" style="-fx-padding: 0 10 0 0;" text=""/>
                         <Button fx:id="interruptMessagePollingButton" mnemonicParsing="false" onAction="#stopPolling"
                                 text="stop polling">
                             <styleClass>
