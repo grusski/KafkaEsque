@@ -369,6 +369,7 @@ public class Controller {
             bindMessageStatisticsToSelectedTab(newValue);
         });
         bindMessageStatisticsToSelectedTab(messageTabPane.getSelectionModel().getSelectedItem());
+        valueTab.getTabPane().getSelectionModel().select(valueTab);
     }
 
     public void checkForUpdatesAsync() {

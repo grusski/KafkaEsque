@@ -278,7 +278,7 @@
                                                     prefWidth="200.0"/>
                             </content>
                         </Tab>
-                        <Tab fx:id="valueTab" selected="true" text="Value">
+                        <Tab fx:id="valueTab" text="Value">
                             <content>
                                 <SplitPane fx:id="valueSplitPane" dividerPositions="0.32533889468196037"
                                            prefHeight="200.0" prefWidth="200.0">
