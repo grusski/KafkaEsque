@@ -11,6 +11,7 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -24,10 +25,16 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 public class MessagesTabContent extends VBox {
+
+    private static final Pattern SIMPLE_OR_SPLIT_PATTERN = Pattern.compile("(?i)\\s+OR\\s+|\\|");
 
     @FXML
     private TextField messageSearchTextField;
@@ -35,6 +42,8 @@ public class MessagesTabContent extends VBox {
     private KafkaMessageTableView messageTableView;
     @FXML
     private Tooltip helpIconToolTip;
+    @FXML
+    private ToggleButton filterModeToggleButton;
 
     public MessagesTabContent() {
         FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(
@@ -51,15 +60,15 @@ public class MessagesTabContent extends VBox {
     }
 
     private void setup() {
-        messageSearchTextField.textProperty().addListener((observable, oldValue, newValue) -> {
-            messageTableView.getFilteredMessages().setPredicate(km ->
-                    (StringUtils.trimToNull(newValue) == null
-                            || (km.getKey() != null && StringUtils.containsIgnoreCase(km.getKey(), newValue)
-                            || (km.getValue() != null && StringUtils.containsIgnoreCase(km.getValue(), newValue)))
-                    ));
+        messageSearchTextField.textProperty().addListener((observable, oldValue, newValue) -> applyMessageFilter(newValue));
+        filterModeToggleButton.selectedProperty().addListener((observable, oldValue, newValue) -> {
+            updateFilterModeControl();
+            applyMessageFilter(messageSearchTextField.getText());
         });
         messageTableView.setOnKeyPressed(generateMessageTableCopyEventHandler());
         helpIconToolTip.setText(buildToolTip());
+        updateFilterModeControl();
+        applyMessageFilter(messageSearchTextField.getText());
     }
 
     @FXML
@@ -118,5 +127,116 @@ public class MessagesTabContent extends VBox {
                 new KeyCodeCombination(KeyCode.O, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy offset%n" +
                 new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy partition%n" +
                 new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy timestamp");
+    }
+
+    private void updateFilterModeControl() {
+        if (filterModeToggleButton.isSelected()) {
+            filterModeToggleButton.setText("ADVANCED");
+            filterModeToggleButton.setTooltip(new Tooltip("ADVANCED mode: full regex search"));
+        } else {
+            filterModeToggleButton.setText("SIMPLE");
+            filterModeToggleButton.setTooltip(new Tooltip("SIMPLE mode: supports AND, OR and NOT"));
+        }
+    }
+
+    private void applyMessageFilter(String filterQuery) {
+        String trimmedQuery = StringUtils.trimToNull(filterQuery);
+        if (trimmedQuery == null) {
+            messageSearchTextField.setStyle("");
+            messageTableView.getFilteredMessages().setPredicate(km -> true);
+            return;
+        }
+        if (filterModeToggleButton.isSelected()) {
+            applyAdvancedFilter(trimmedQuery);
+            return;
+        }
+        messageSearchTextField.setStyle("");
+        messageTableView.getFilteredMessages().setPredicate(km -> matchesSimpleFilter(km, trimmedQuery));
+    }
+
+    private void applyAdvancedFilter(String regex) {
+        try {
+            Pattern pattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
+            messageSearchTextField.setStyle("");
+            messageTableView.getFilteredMessages().setPredicate(km -> matchesAdvancedFilter(km, pattern));
+        } catch (PatternSyntaxException ignored) {
+            messageSearchTextField.setStyle("-fx-text-inner-color: #d9534f;");
+            messageTableView.getFilteredMessages().setPredicate(km -> false);
+        }
+    }
+
+    private boolean matchesAdvancedFilter(KafkaMessage kafkaMessage, Pattern pattern) {
+        return isMatch(pattern, kafkaMessage.getKey()) || isMatch(pattern, kafkaMessage.getValue());
+    }
+
+    private boolean isMatch(Pattern pattern, String value) {
+        return value != null && pattern.matcher(value).find();
+    }
+
+    private boolean matchesSimpleFilter(KafkaMessage kafkaMessage, String filterQuery) {
+        String[] orGroups = SIMPLE_OR_SPLIT_PATTERN.split(filterQuery);
+        for (String orGroup : orGroups) {
+            if (matchesSimpleAndGroup(kafkaMessage, orGroup)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesSimpleAndGroup(KafkaMessage kafkaMessage, String orGroup) {
+        List<SimpleFilterTerm> terms = parseSimpleFilterTerms(orGroup);
+        if (terms.isEmpty()) {
+            return false;
+        }
+        for (SimpleFilterTerm term : terms) {
+            boolean termMatches = containsIgnoreCase(kafkaMessage.getKey(), term.value) || containsIgnoreCase(kafkaMessage.getValue(), term.value);
+            if (term.negated == termMatches) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<SimpleFilterTerm> parseSimpleFilterTerms(String orGroup) {
+        String[] tokens = StringUtils.split(orGroup);
+        List<SimpleFilterTerm> terms = new ArrayList<>();
+        if (tokens == null || tokens.length == 0) {
+            return terms;
+        }
+        boolean pendingNot = false;
+        for (String token : tokens) {
+            if ("AND".equalsIgnoreCase(token)) {
+                continue;
+            }
+            if ("NOT".equalsIgnoreCase(token)) {
+                pendingNot = !pendingNot;
+                continue;
+            }
+            boolean negated = pendingNot;
+            pendingNot = false;
+            while (StringUtils.isNotEmpty(token) && (token.startsWith("!") || token.startsWith("-"))) {
+                negated = !negated;
+                token = token.substring(1);
+            }
+            if (StringUtils.isBlank(token)) {
+                continue;
+            }
+            terms.add(new SimpleFilterTerm(token, negated));
+        }
+        return terms;
+    }
+
+    private boolean containsIgnoreCase(String source, String searchTerm) {
+        return source != null && StringUtils.containsIgnoreCase(source, searchTerm);
+    }
+
+    private static class SimpleFilterTerm {
+        private final String value;
+        private final boolean negated;
+
+        private SimpleFilterTerm(String value, boolean negated) {
+            this.value = value;
+            this.negated = negated;
+        }
     }
 }
