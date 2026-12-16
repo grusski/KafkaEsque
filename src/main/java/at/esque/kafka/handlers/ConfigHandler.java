@@ -49,6 +49,19 @@ public class ConfigHandler {
     public ConfigHandler() {
     }
 
+    public static String readUiScaleSettingForStartup() throws IOException {
+        File configFile = new File(String.format(CONFIG_DIRECTORY, "settings.yaml"));
+        if (!configFile.exists()) {
+            return Settings.UI_SCALE_SYSTEM_DEFAULT;
+        }
+        Map<String, String> startupSettings = new YAMLMapper().readValue(configFile, new TypeReference<Map<String, String>>() {
+        });
+        if (startupSettings == null) {
+            return Settings.UI_SCALE_SYSTEM_DEFAULT;
+        }
+        return startupSettings.getOrDefault(Settings.UI_SCALE, Settings.UI_SCALE_SYSTEM_DEFAULT);
+    }
+
     public TopicMessageTypeConfig getConfigForTopic(String clusterIdentification, String topic) {
         Map<String, TopicMessageTypeConfig> configs = getTopicConfigForClusterIdentifier(clusterIdentification);
         TopicMessageTypeConfig topicMessageTypeConfig = configs.get(topic);
@@ -177,6 +190,10 @@ public class ConfigHandler {
         }
         if (!settings.containsKey(Settings.ENABLE_AVRO_LOGICAL_TYPE_CONVERSIONS)) {
             settings.put(Settings.ENABLE_AVRO_LOGICAL_TYPE_CONVERSIONS, Settings.ENABLE_AVRO_LOGICAL_TYPE_CONVERSIONS_DEFAULT);
+            changed = true;
+        }
+        if (!settings.containsKey(Settings.UI_SCALE)) {
+            settings.put(Settings.UI_SCALE, Settings.UI_SCALE_SYSTEM_DEFAULT);
             changed = true;
         }
         return changed;

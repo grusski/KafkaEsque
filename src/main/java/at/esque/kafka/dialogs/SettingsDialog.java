@@ -26,6 +26,7 @@ public class SettingsDialog {
     private static final List<String> MESSAGE_TYPE_DISPLAY_NAMES = Arrays.stream(MessageType.values())
             .map(MessageType::toString)
             .collect(Collectors.toList());
+    private static final String OPERATING_SYSTEM = System.getProperty("os.name");
 
     private SettingsDialog() {
     }
@@ -38,6 +39,17 @@ public class SettingsDialog {
                                 .tooltip(Settings.USE_SYSTEM_MENU_BAR)
                                 .placeholder(Settings.USE_SYSTEM_MENU_BAR)
                                 .id(Settings.USE_SYSTEM_MENU_BAR)
+                ),
+                Group.of(
+                        Field.ofSingleSelectionType(Settings.uiScaleOptionsForOs(OPERATING_SYSTEM))
+                                .select(uiScaleIndex(existingConfig.getOrDefault(Settings.UI_SCALE, Settings.UI_SCALE_SYSTEM_DEFAULT), OPERATING_SYSTEM))
+                                .label(Settings.supportsCustomUiScale(OPERATING_SYSTEM) ? "UI scale (restart required)" : "UI scale (system managed)")
+                                .tooltip(Settings.supportsCustomUiScale(OPERATING_SYSTEM)
+                                        ? "Adjust the overall application size. Restart KafkaEsque for the change to take effect."
+                                        : "JavaFX uses the operating system's display scaling; a custom UI scale is not available.")
+                                .placeholder("UI scale")
+                                .id(Settings.UI_SCALE)
+                                .required("This field is required")
                 ),
                 Group.of(
                         Field.ofSingleSelectionType(MESSAGE_TYPE_DISPLAY_NAMES)
@@ -148,6 +160,11 @@ public class SettingsDialog {
                 .findFirst()
                 .orElse(MessageType.STRING);
         return Arrays.asList(MessageType.values()).indexOf(messageType);
+    }
+
+    private static int uiScaleIndex(String configuredScale, String osName) {
+        int index = Settings.uiScaleOptionsForOs(osName).indexOf(configuredScale);
+        return index >= 0 ? index : 0;
     }
 
     private static class NullFormatStringConverter extends StringConverter<String> {

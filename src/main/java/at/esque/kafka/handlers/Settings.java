@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -41,7 +42,50 @@ public class Settings {
     public static final String CHECK_FOR_UPDATES_DURATION_BETWEEN_HOURS_DEFAULT = "24";
     public static final String ENABLE_AVRO_LOGICAL_TYPE_CONVERSIONS = "avro.logical.type.conversions.enabled";
     public static final String ENABLE_AVRO_LOGICAL_TYPE_CONVERSIONS_DEFAULT = "true";
+    public static final String UI_SCALE = "ui.scale";
+    public static final String UI_SCALE_SYSTEM_DEFAULT = "System";
+    public static final List<String> UI_SCALE_OPTIONS = List.of(
+            UI_SCALE_SYSTEM_DEFAULT, "75%", "85%", "90%", "100%", "110%", "125%", "150%", "175%", "200%");
 
+    public static void applyUiScale(String configuredScale, String osName) {
+        if (UI_SCALE_SYSTEM_DEFAULT.equals(configuredScale)) {
+            return;
+        }
+        String scaleFactor = glassUiScaleFactor(configuredScale);
+        if (!supportsCustomUiScale(osName)) {
+            logger.warn("Ignoring configured UI scale {} because JavaFX does not support a custom UI scale on {}", configuredScale, osName);
+            return;
+        }
+        System.setProperty(glassUiScalePropertyName(osName), scaleFactor);
+    }
+
+    public static boolean supportsCustomUiScale(String osName) {
+        String normalizedOsName = osName.toLowerCase(Locale.ROOT);
+        return normalizedOsName.contains("win") || normalizedOsName.contains("linux");
+    }
+
+    public static List<String> uiScaleOptionsForOs(String osName) {
+        return supportsCustomUiScale(osName) ? UI_SCALE_OPTIONS : List.of(UI_SCALE_SYSTEM_DEFAULT);
+    }
+
+    static String glassUiScalePropertyName(String osName) {
+        String normalizedOsName = osName.toLowerCase(Locale.ROOT);
+        if (normalizedOsName.contains("win")) {
+            return "glass.win.uiScale";
+        }
+        if (normalizedOsName.contains("linux")) {
+            return "glass.gtk.uiScale";
+        }
+        throw new IllegalArgumentException("UI scaling is not supported on operating system: " + osName);
+    }
+
+    static String glassUiScaleFactor(String configuredScale) {
+        if (!UI_SCALE_OPTIONS.contains(configuredScale) || UI_SCALE_SYSTEM_DEFAULT.equals(configuredScale)) {
+            throw new IllegalArgumentException("Unsupported UI scale: " + configuredScale);
+        }
+        int percentage = Integer.parseInt(configuredScale.substring(0, configuredScale.length() - 1));
+        return String.format(Locale.ROOT, "%.2f", percentage / 100.0);
+    }
 
     public static List<Duration> readDurationSetting(Map<String, String> settings) {
         return readDurationSetting(settings.get(TRACE_QUICK_SELECT_DURATION_LIST));
