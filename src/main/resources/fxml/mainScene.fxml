@@ -328,7 +328,7 @@
                                 <Tooltip fx:id="helpIconToolTip"/>
                             </tooltip>
                         </Label>
-                        <ToggleButton fx:id="formatJsonToggle" mnemonicParsing="false" styleClass="info"
+                        <ToggleButton fx:id="formatJsonToggle" mnemonicParsing="false" selected="true" styleClass="info"
                                       text="Format as JSON" textAlignment="CENTER"/>
                         <TextField fx:id="jqQueryField" promptText="jq query"/>
                         <ProgressIndicator fx:id="loadingIndicator" maxHeight="-Infinity" maxWidth="-Infinity"
