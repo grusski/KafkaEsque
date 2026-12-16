@@ -11,7 +11,6 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -29,8 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 public class MessagesTabContent extends VBox {
 
@@ -42,8 +41,6 @@ public class MessagesTabContent extends VBox {
     private KafkaMessageTableView messageTableView;
     @FXML
     private Tooltip helpIconToolTip;
-    @FXML
-    private ToggleButton filterModeToggleButton;
 
     public MessagesTabContent() {
         FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(
@@ -61,13 +58,8 @@ public class MessagesTabContent extends VBox {
 
     private void setup() {
         messageSearchTextField.textProperty().addListener((observable, oldValue, newValue) -> applyMessageFilter(newValue));
-        filterModeToggleButton.selectedProperty().addListener((observable, oldValue, newValue) -> {
-            updateFilterModeControl();
-            applyMessageFilter(messageSearchTextField.getText());
-        });
         messageTableView.setOnKeyPressed(generateMessageTableCopyEventHandler());
         helpIconToolTip.setText(buildToolTip());
-        updateFilterModeControl();
         applyMessageFilter(messageSearchTextField.getText());
     }
 
@@ -129,51 +121,19 @@ public class MessagesTabContent extends VBox {
                 new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN).getDisplayText() + " - copy timestamp");
     }
 
-    private void updateFilterModeControl() {
-        if (filterModeToggleButton.isSelected()) {
-            filterModeToggleButton.setText("ADVANCED");
-            filterModeToggleButton.setTooltip(new Tooltip("ADVANCED mode: full regex search"));
-        } else {
-            filterModeToggleButton.setText("SIMPLE");
-            filterModeToggleButton.setTooltip(new Tooltip("SIMPLE mode: supports AND, OR and NOT"));
-        }
+    private void applyMessageFilter(String filterQuery) {
+        messageTableView.getFilteredMessages().setPredicate(createMessageFilter(filterQuery));
     }
 
-    private void applyMessageFilter(String filterQuery) {
+    static Predicate<KafkaMessage> createMessageFilter(String filterQuery) {
         String trimmedQuery = StringUtils.trimToNull(filterQuery);
         if (trimmedQuery == null) {
-            messageSearchTextField.setStyle("");
-            messageTableView.getFilteredMessages().setPredicate(km -> true);
-            return;
+            return km -> true;
         }
-        if (filterModeToggleButton.isSelected()) {
-            applyAdvancedFilter(trimmedQuery);
-            return;
-        }
-        messageSearchTextField.setStyle("");
-        messageTableView.getFilteredMessages().setPredicate(km -> matchesSimpleFilter(km, trimmedQuery));
+        return km -> matchesSimpleFilter(km, trimmedQuery);
     }
 
-    private void applyAdvancedFilter(String regex) {
-        try {
-            Pattern pattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
-            messageSearchTextField.setStyle("");
-            messageTableView.getFilteredMessages().setPredicate(km -> matchesAdvancedFilter(km, pattern));
-        } catch (PatternSyntaxException ignored) {
-            messageSearchTextField.setStyle("-fx-text-inner-color: #d9534f;");
-            messageTableView.getFilteredMessages().setPredicate(km -> false);
-        }
-    }
-
-    private boolean matchesAdvancedFilter(KafkaMessage kafkaMessage, Pattern pattern) {
-        return isMatch(pattern, kafkaMessage.getKey()) || isMatch(pattern, kafkaMessage.getValue());
-    }
-
-    private boolean isMatch(Pattern pattern, String value) {
-        return value != null && pattern.matcher(value).find();
-    }
-
-    private boolean matchesSimpleFilter(KafkaMessage kafkaMessage, String filterQuery) {
+    private static boolean matchesSimpleFilter(KafkaMessage kafkaMessage, String filterQuery) {
         String[] orGroups = SIMPLE_OR_SPLIT_PATTERN.split(filterQuery);
         for (String orGroup : orGroups) {
             if (matchesSimpleAndGroup(kafkaMessage, orGroup)) {
@@ -183,7 +143,7 @@ public class MessagesTabContent extends VBox {
         return false;
     }
 
-    private boolean matchesSimpleAndGroup(KafkaMessage kafkaMessage, String orGroup) {
+    private static boolean matchesSimpleAndGroup(KafkaMessage kafkaMessage, String orGroup) {
         List<SimpleFilterTerm> terms = parseSimpleFilterTerms(orGroup);
         if (terms.isEmpty()) {
             return false;
@@ -197,7 +157,7 @@ public class MessagesTabContent extends VBox {
         return true;
     }
 
-    private List<SimpleFilterTerm> parseSimpleFilterTerms(String orGroup) {
+    private static List<SimpleFilterTerm> parseSimpleFilterTerms(String orGroup) {
         String[] tokens = StringUtils.split(orGroup);
         List<SimpleFilterTerm> terms = new ArrayList<>();
         if (tokens == null || tokens.length == 0) {
@@ -226,7 +186,7 @@ public class MessagesTabContent extends VBox {
         return terms;
     }
 
-    private boolean containsIgnoreCase(String source, String searchTerm) {
+    private static boolean containsIgnoreCase(String source, String searchTerm) {
         return source != null && StringUtils.containsIgnoreCase(source, searchTerm);
     }
 

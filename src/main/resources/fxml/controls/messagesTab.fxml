@@ -4,7 +4,6 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
@@ -28,8 +27,11 @@
                         </tooltip>
                     </Label>
                     <Pane maxWidth="1.7976931348623157E308" minWidth="0" HBox.hgrow="ALWAYS"/>
-                    <TextField fx:id="messageSearchTextField" minWidth="60" promptText="Search" styleClass="first"/>
-                    <ToggleButton fx:id="filterModeToggleButton" mnemonicParsing="false" text="SIMPLE"/>
+                    <TextField fx:id="messageSearchTextField" minWidth="60" promptText="Search" styleClass="first">
+                        <tooltip>
+                            <Tooltip text="Search keys and values. Use AND, OR, or NOT (e.g. error AND NOT timeout). Spaces also mean AND; | means OR; ! or - means NOT."/>
+                        </tooltip>
+                    </TextField>
                     <Button maxHeight="-Infinity" minHeight="-Infinity" mnemonicParsing="false"
                             onAction="#exportFileClick">
                         <graphic>
