@@ -4,6 +4,7 @@ import at.esque.kafka.serialization.logicaltypes.KafkaEsqueConversions;
 import ch.qos.logback.classic.util.ContextInitializer;
 
 import java.io.File;
+import java.io.IOException;
 
 public class Launcher {
 
@@ -15,7 +16,7 @@ public class Launcher {
         KafkaEsqueConversions.load();
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         Main.main(args);
     }
 

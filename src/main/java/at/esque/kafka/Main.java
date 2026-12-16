@@ -1,6 +1,8 @@
 package at.esque.kafka;
 
 import at.esque.kafka.guice.GuiceEsqueModule;
+import at.esque.kafka.handlers.ConfigHandler;
+import at.esque.kafka.handlers.Settings;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import javafx.application.Application;
@@ -11,6 +13,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Dialog;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
+
+import java.io.IOException;
 
 public class Main extends Application {
 
@@ -46,7 +50,8 @@ public class Main extends Application {
         stage.getIcons().add(new Image(Main.class.getResource("/icons/kafkaesque.png").toString()));
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        Settings.applyUiScale(ConfigHandler.readUiScaleSettingForStartup(), System.getProperty("os.name"));
         launch(args);
     }
 
