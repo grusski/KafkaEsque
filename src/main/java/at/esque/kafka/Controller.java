@@ -581,7 +581,8 @@ public class Controller {
 
                             }
 
-                            trace(topicMessageTypeConfig, consumerConfig, actualPredicate, partition, traceInput.getEpochStart(), traceInput.getEpochEnd() == null ? null : consumerRecord -> consumerRecord.timestamp() >= traceInput.getEpochEnd());
+                            String traceSearch = buildTraceSearchDescription(traceInput);
+                            trace(topicMessageTypeConfig, consumerConfig, actualPredicate, partition, traceInput.getEpochStart(), traceInput.getEpochEnd() == null ? null : consumerRecord -> consumerRecord.timestamp() >= traceInput.getEpochEnd(), traceSearch);
                         });
             } catch (Exception e) {
                 ErrorAlert.show(e, controlledStage);
@@ -1068,7 +1069,27 @@ public class Controller {
         });
     }
 
-    private <KT, VT> void trace(TopicMessageTypeConfig topic, Map<String, String> consumerConfig, Predicate<ConsumerRecord> predicate, Integer fasttracePartition, Long epoch, Predicate<ConsumerRecord> stopTraceInPartitionCondition) {
+    private String buildTraceSearchDescription(TraceInputDialog.TraceInput traceInput) {
+        String conditionMode = traceInput.getConditionMode();
+        String keySearch = "key " + quoteTraceSearch(traceInput.getKeySearch());
+        String valueSearch = "value " + quoteTraceSearch(traceInput.getValueSearch());
+        if (conditionMode.equals("key only")) {
+            return keySearch;
+        }
+        if (conditionMode.equals("value only")) {
+            return valueSearch;
+        }
+        if (conditionMode.equals("AND") || conditionMode.equals("OR")) {
+            return keySearch + " " + conditionMode + " " + valueSearch;
+        }
+        throw new IllegalArgumentException("Unsupported trace condition mode: " + conditionMode);
+    }
+
+    private String quoteTraceSearch(String search) {
+        return "\"" + search.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private <KT, VT> void trace(TopicMessageTypeConfig topic, Map<String, String> consumerConfig, Predicate<ConsumerRecord> predicate, Integer fasttracePartition, Long epoch, Predicate<ConsumerRecord> stopTraceInPartitionCondition, String traceSearch) {
         runInDaemonThread(() -> {
             UUID consumerId = null;
             try {
@@ -1126,7 +1147,7 @@ public class Controller {
                                 });
                             }
                         });
-                        Platform.runLater(() -> backGroundTaskHolder.setProgressMessage(String.format("Found %s in %s consumed Messages", messagesFound, messagesConsumed)));
+                        Platform.runLater(() -> backGroundTaskHolder.setProgressMessage(String.format("Found %s in %s consumed Messages tracing with %s", messagesFound, messagesConsumed, traceSearch)));
                     }
                 });
             } finally {

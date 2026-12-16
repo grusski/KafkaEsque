@@ -331,12 +331,13 @@
                         <ToggleButton fx:id="formatJsonToggle" mnemonicParsing="false" styleClass="info"
                                       text="Format as  Json" textAlignment="CENTER"/>
                         <TextField fx:id="jqQueryField" promptText="jq query"/>
+                        <Label fx:id="taskProgressLabel" text="taskProgressLabel"/>
+                        <Pane prefWidth="10.0"/>
                         <ProgressIndicator fx:id="loadingIndicator" maxHeight="-Infinity" maxWidth="-Infinity"
                                            minHeight="-Infinity" minWidth="-Infinity" prefHeight="30.0"
                                            prefWidth="30.0"/>
                         <Label fx:id="backgroundTaskDescription" text="backgroundTask" visible="false"/>
                         <Pane HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="taskProgressLabel" text="taskProgressLabel"/>
                         <Label fx:id="messageStatisticsLabel" style="-fx-padding: 0 10 0 0;" text=""/>
                         <Button fx:id="interruptMessagePollingButton" mnemonicParsing="false" onAction="#stopPolling"
                                 text="stop polling">
